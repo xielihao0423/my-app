@@ -3,6 +3,7 @@ import { AlertCircle, CalendarCheck, CalendarDays, CheckCircle2, Clock, Timer, T
 import type { AttendanceRecord, AttendanceSettings } from '../types'
 import {
   formatHours,
+  getMonthRecords,
   getMonthlyStats,
   getRecordStatus,
   getWorkHours,
@@ -22,10 +23,7 @@ export function Stats({ records, settings, now }: StatsProps) {
   const [month, setMonth] = useState(toMonthKey(now))
   const todayKey = toDateKey(now)
   const stats = getMonthlyStats(records, month, settings, now)
-  const monthRecords = useMemo(
-    () => records.filter((record) => record.date.startsWith(month) && record.checkIn),
-    [records, month],
-  )
+  const monthRecords = useMemo(() => getMonthRecords(records, month), [records, month])
   const completeDays = monthRecords.filter((record) => record.checkOut).length
   const averageHours = completeDays > 0 ? stats.totalHours / completeDays : 0
   const statusCounts = useMemo(() => {

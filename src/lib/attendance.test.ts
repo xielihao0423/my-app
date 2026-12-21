@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   filterRecords,
   getExpectedWorkdays,
+  getMonthRecords,
   getMonthlyStats,
   getRecordStatus,
   getWeekSummary,
@@ -103,6 +104,19 @@ describe('filtering and monthly statistics', () => {
     expect(filterRecords(records, '2026-12', 'normal', DEFAULT_SETTINGS, '2026-12-21').map((item) => item.date)).toEqual(['2026-12-18'])
     expect(filterRecords(records, '2026-12', 'abnormal', DEFAULT_SETTINGS, '2026-12-21').map((item) => item.date)).toEqual(['2026-12-17'])
     expect(filterRecords(records, '2026-12', 'incomplete', DEFAULT_SETTINGS, '2026-12-21').map((item) => item.date)).toEqual(['2026-12-21', '2026-12-16'])
+  })
+
+  it('returns consistent empty statistics when the selected month is cleared', () => {
+    expect(getMonthRecords(records, '')).toEqual([])
+    expect(getMonthlyStats(records, '', DEFAULT_SETTINGS, at(21, 12, 0))).toEqual({
+      presentDays: 0,
+      normalDays: 0,
+      abnormalDays: 0,
+      lateDays: 0,
+      totalHours: 0,
+      expectedDays: 0,
+      attendanceRate: 0,
+    })
   })
 
   it('calculates attendance counts, elapsed weekdays, hours, and rate', () => {

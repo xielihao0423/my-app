@@ -207,6 +207,11 @@ export function getExpectedWorkdays(month: string, today: Date): number {
   return count
 }
 
+export function getMonthRecords(records: AttendanceRecord[], month: string): AttendanceRecord[] {
+  if (!month) return []
+  return records.filter((record) => record.date.startsWith(month) && record.checkIn)
+}
+
 export function getMonthlyStats(
   records: AttendanceRecord[],
   month: string,
@@ -214,9 +219,7 @@ export function getMonthlyStats(
   today: Date,
 ): MonthlyStats {
   const todayKey = toDateKey(today)
-  const monthRecords = records.filter(
-    (record) => record.date.startsWith(month) && record.checkIn,
-  )
+  const monthRecords = getMonthRecords(records, month)
   const statuses = monthRecords.map((record) => getRecordStatus(record, settings, todayKey))
   const expectedDays = getExpectedWorkdays(month, today)
   const presentDays = monthRecords.length
