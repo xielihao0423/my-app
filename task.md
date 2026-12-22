@@ -1,7 +1,7 @@
 ---
 spec_id: task-yf27p0mjgggbcyhszehe
 title: 税款计算器 Web 系统
-status: in_progress
+status: completed
 template_id: kb-yf24kk6tq8gbcyht92wn
 schema_version: 1
 created_at: 2026-12-22
@@ -26,4 +26,4 @@ updated_at: 2026-12-22
 
 - [x] 3.1 更新 README 与 TEST_SUMMARY 的规则、隐私、AC 映射及验证说明，执行 typecheck、单元测试、构建及可用的页面 smoke test。
 - [x] 3.2 按 design.md §5 复核精确性、隐私、异常关闭和响应式风险，检查完整 diff 并勾选全部已完成任务。
-- [ ] 3.3 提交并推送 `feat/5e4e3d67-41rv`，回读确认远端可见；若受阻，明确记录本地提交与阻塞原因。
+- [x] 3.3 提交并推送 `feat/5e4e3d67-41rv`，回读确认远端可见；若受阻，明确记录本地提交与阻塞原因。
