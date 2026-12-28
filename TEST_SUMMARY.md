@@ -11,8 +11,8 @@
 | --- | --- | --- |
 | `npm ci` | PASS | 依赖按 `package-lock.json` 安装（沙箱环境使用临时 `--cache /tmp/npm-cache-xlh1222`，不影响仓库与锁文件） |
 | `npm run typecheck` | PASS | `tsc --noEmit` 无错误（strict、`noUnusedLocals`、`noUnusedParameters`） |
-| `npm run test` | PASS | **5 个测试文件、158 个用例全部通过**：新增 `calculator.test.ts` 35 个、`App.test.tsx` 29 个；基线保留的 `money/tax/validation` 三个套件 94 个同样通过 |
-| `npm run build` | PASS | `tsc --noEmit && vite build` 成功：30 modules，`dist/index.html 0.69 kB`、CSS `4.58 kB`（gzip 1.68 kB）、JS `231.70 kB`（gzip 72.27 kB） |
+| `npm run test` | PASS | **5 个测试文件、162 个用例全部通过**：`calculator.test.ts` 35 个、`App.test.tsx` 33 个（含回滚重做新增 4 个）；基线保留的 `money/tax/validation` 三个套件 94 个同样通过 |
+| `npm run build` | PASS | `tsc --noEmit && vite build` 成功：30 modules，`dist/index.html 1.39 kB`（含内联 favicon）、CSS `4.58 kB`（gzip 1.68 kB）、JS `232.25 kB`（gzip 72.50 kB） |
 
 仓库无 lint / 格式化 / E2E 脚本，未虚构对应结果。
 
@@ -53,3 +53,29 @@
 - 未在真实移动设备与 Safari/Firefox 上执行测试；浏览器验证仅覆盖本机无头 Chromium（CDP）。布局使用标准 CSS Grid/Flex、`clamp()`、`100dvh` 与 `overflow-wrap`，未使用实验特性，但跨引擎细微差异仍需 QA 节点的 E2E/兼容性测试兜底（对应 Spec OQ-002 浏览器矩阵未定）。
 - 未执行 `npm audit` 与性能/无障碍审计；本需求无新增第三方依赖（仅使用基线已有的 React/Vite/Vitest/Testing Library）。
 - 基线个税模块（`src/lib/tax*` 等）按最小破坏原则保留且其 94 个单测仍通过，但已不被入口引用；若产品确认该仓库仅保留计算器，可在后续独立变更中删除这些模块与对应文档。
+
+## 6. 验收回滚“重做”第二轮（2026-12-28 17:10）
+
+- 触发：验收节点（提交 `56aaeaf`）人工回滚至开发节点，反馈仅为“重做”，未附具体缺陷；回滚前验收报告结论为 PASS（定向 Vitest 64/64、真实浏览器 25/25、两视口无滚动/重叠、runtime error 0）。本轮先复查既有实现与全部产物，确认 9 条验收标准仍满足，再针对验收脚本未覆盖的盲区做增量加固，而非改写已通过的计算语义。
+- 新增真实浏览器（agent-browser 0.27.0 / CDP，生产构建 `vite preview`）探查：
+  - **焦点 + 物理按键防重复（Spec NFR 9.1）**：鼠标点击后焦点停留在 `digit-3` / `op-add` / `equals` 上，再用可信 `Enter` / `Space` 按键验证。`Enter` 经 `window` 监听执行唯一一次等号且 `preventDefault` 取消聚焦按钮原生激活（`1+3 → 4`，不产生 `1+3+` 或重复数字）；`Space` 不被拦截，保留聚焦按钮的原生激活（重复等号为 no-op，`12+3` 保持 `15`）。
+  - **极端内容布局探针**：24 位 × 24 位的 48 位整数结果、20 段连续表达式（41 字符）、`1÷3` 的 12 位循环小数、除零错误态，在 1280×720 与 360×800 下实测越界元素 0、按钮重叠对 0、`scrollWidth/scrollHeight` 均等于视口。
+- 本轮代码与工程加固（单一目标：回滚重做复查加固）：
+  1. 结果区新增长文本字号自适应（`useLayoutEffect` + `resize` 监听，18px 下限；测量时临时 `nowrap` 同帧完成，超下限回落 `overflow-wrap` 换行）。实测 1280×720 下 48 位结果区高度 `193px → 41px`、14 位循环小数 `97px → 47px`（单行）；360×800 下 48 位结果 `142px → 41px`；常规 `15` / `0` 字号保持 42px（桌面）与 30.96px（移动）不变。
+  2. `index.html` 增加内联 SVG data-URI 计算器 favicon，消除 `/favicon.ico` 404，不新增文件或依赖。
+  3. `package.json` / `package-lock.json` 根包名由历史遗留的 `salary-tax-calculator` 更正为 `web-calculator`；已重新执行 `npm ci` 验证锁文件一致（0 vulnerabilities）。
+  4. `App.test.tsx` 新增 4 个回归用例：聚焦按钮 `Enter` 的 `keydown` 被 `preventDefault` 且只计算一次、未接管的 `Space` 不被拦截、48 位乘积完整显示且不截断、`1÷3=0.333333333333`。
+- 本轮实际执行结果：
+
+| 命令 / 检查 | 结果 |
+| --- | --- |
+| `npm ci` | PASS（Node `v26.15.1`、npm `11.21.3`；仅有 npm 11 install-scripts 策略警告，esbuild 经平台可选依赖正常工作，后续 build 验证通过） |
+| `npm run typecheck` | PASS |
+| `npm run test` | PASS（5 文件 / 162 用例） |
+| `npm run build` | PASS（30 modules；JS `232.25 kB` / gzip `72.50 kB`，CSS `4.58 kB`，HTML `1.39 kB`） |
+| 浏览器核心交互套件（`/tmp/calc-shots/suite.js`） | PASS 20/20 |
+| 极端布局探针（`/tmp/calc-shots/edge-probe.js`、`fit-probe.js`） | 两视口均 0 越界 / 0 重叠 / 页面尺寸等于视口；自适应字号数据如上 |
+| 截图证据（本机临时，未入库） | `/tmp/calc-shots/redo-desktop-initial.png`、`/tmp/calc-shots/redo-mobile-initial.png` |
+
+- 交付方式说明：仓库 `AGENTS.md` 约定“默认通过功能分支和 Pull Request 交付”。当前环境无 `gh` CLI、无 GitHub Token / 连接器（仅已授权 SSH 推送），故本轮仍推送 `xlh1222` 分支并由共享 `commit` 产物登记；PR 可由维护者经 `https://github.com/xielihao0423/my-app/compare/main...xlh1222?expand=1` 一键创建。未直接推送 `main`，未改写 `56aaeaf` 及任何共享历史。
+- 残余风险与未执行项与第 5 节一致：未覆盖 Safari/Firefox/真机；自适应字号在 jsdom 无布局环境下自动跳过（`parseFloat` 为空时复位），其行为由真实 Chromium 探针与截图佐证。

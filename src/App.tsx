@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import {
   INITIAL_CALC_STATE,
   OPERATOR_SYMBOL,
@@ -99,6 +99,41 @@ export default function App() {
   const [state, dispatch] = useReducer(calculatorReducer, INITIAL_CALC_STATE);
   const expression = formatExpression(state.tokens);
   const isError = state.phase === "error";
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // 超长结果（如 48 位整数或多位循环小数）时逐级下调结果字号，尽量保持单行；
+  // 缩到下限仍超宽时恢复样式表换行兜底，保证不溢出、不与按键区重叠（Spec 5.1）。
+  useLayoutEffect(() => {
+    const el = resultRef.current;
+    if (!el) return undefined;
+
+    const MIN_RESULT_FONT_PX = 18;
+    const fitResult = () => {
+      if (isError) {
+        el.style.fontSize = "";
+        el.style.whiteSpace = "";
+        return;
+      }
+      // 临时禁止换行以测量“单行所需宽度”，测量在同一帧同步完成，不产生可见闪烁。
+      el.style.whiteSpace = "nowrap";
+      el.style.fontSize = "";
+      const baseFontSize = Number.parseFloat(window.getComputedStyle(el).fontSize);
+      if (!Number.isFinite(baseFontSize) || baseFontSize <= 0) {
+        el.style.whiteSpace = "";
+        return;
+      }
+      let fontSize = baseFontSize;
+      while (fontSize > MIN_RESULT_FONT_PX && el.scrollWidth > el.clientWidth) {
+        fontSize = Math.max(MIN_RESULT_FONT_PX, fontSize - 1);
+        el.style.fontSize = `${fontSize}px`;
+      }
+      el.style.whiteSpace = "";
+    };
+
+    fitResult();
+    window.addEventListener("resize", fitResult);
+    return () => window.removeEventListener("resize", fitResult);
+  }, [state.result, isError]);
 
   // 按钮与物理键盘映射到同一组 action（REQ-002）。
   useEffect(() => {
@@ -162,6 +197,7 @@ export default function App() {
             {expression}
           </div>
           <div
+            ref={resultRef}
             className={`calc-result${isError ? " calc-result--error" : ""}`}
             data-testid="result"
             role={isError ? "alert" : "status"}

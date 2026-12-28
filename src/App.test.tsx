@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 
@@ -307,5 +307,68 @@ describe("边界与重复操作稳定性（验收 9）", () => {
     pressKey("Escape");
     clickSequence("8÷2=");
     expect(resultText()).toBe("4");
+  });
+});
+
+/* -------------------- 回滚重做补充：焦点/键盘与超长结果 -------------------- */
+
+describe("焦点按钮与物理键盘不重复触发（NFR 9.1）", () => {
+  it("按钮聚焦时 Enter 的 keydown 被 preventDefault，窗口处理只执行一次等号", () => {
+    renderCalculator();
+    clickSequence("1+2");
+    const equalsButton = screen.getByTestId("equals");
+    equalsButton.focus();
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      equalsButton.dispatchEvent(event);
+    });
+
+    // preventDefault 会取消聚焦按钮在 Enter 下的原生 click 激活，避免双重触发。
+    expect(event.defaultPrevented).toBe(true);
+    expect(expressionText()).toBe("1+2");
+    expect(resultText()).toBe("3");
+  });
+
+  it("未接管的 Space 不被拦截，保留聚焦按钮的原生激活行为", () => {
+    renderCalculator();
+    const equalsButton = screen.getByTestId("equals");
+    equalsButton.focus();
+
+    const event = new KeyboardEvent("keydown", {
+      key: " ",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      equalsButton.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(resultText()).toBe("0");
+  });
+});
+
+describe("超长结果展示加固（Spec 5.1 / OQ-001 展示边界）", () => {
+  it("24 位 × 24 位的 48 位整数结果完整显示、不截断且不抛错", () => {
+    renderCalculator();
+    clickSequence("9".repeat(24));
+    clickButton("×");
+    clickSequence("9".repeat(24));
+    clickButton("=");
+
+    const expected = (10n ** 24n - 1n) ** 2n;
+    expect(resultText()).toBe(expected.toString());
+    expect(resultText().length).toBe(48);
+  });
+
+  it("除不尽的循环小数按 12 位 half-up 精度稳定展示", () => {
+    renderCalculator();
+    clickSequence("1÷3=");
+    expect(resultText()).toBe("0.333333333333");
   });
 });
