@@ -1,6 +1,6 @@
 # 验证记录：Web 计算器（基础版）
 
-- 日期：2026-12-28
+- 日期：2026-12-28（最近更新：2026-12-29，见第 7 节）
 - 工作分支：`xlh1222`（基线 `main` @ `baea3ad`）
 - 运行环境：Node `v26.15.1`、npm `11.21.3`、macOS（Apple Silicon）；浏览器验证使用 agent-browser `0.27.0` 驱动本机 Chrome（CDP，无头）
 - TEST_STATUS：**PASS**
@@ -79,3 +79,22 @@
 
 - 交付方式说明：仓库 `AGENTS.md` 约定“默认通过功能分支和 Pull Request 交付”。当前环境无 `gh` CLI、无 GitHub Token / 连接器（仅已授权 SSH 推送），故本轮仍推送 `xlh1222` 分支并由共享 `commit` 产物登记；PR 可由维护者经 `https://github.com/xielihao0423/my-app/compare/main...xlh1222?expand=1` 一键创建。未直接推送 `main`，未改写 `56aaeaf` 及任何共享历史。
 - 残余风险与未执行项与第 5 节一致：未覆盖 Safari/Firefox/真机；自适应字号在 jsdom 无布局环境下自动跳过（`parseFloat` 为空时复位），其行为由真实 Chromium 探针与截图佐证。
+
+## 7. 测试回滚“重做”第三轮（2026-12-29）
+
+- 触发：测试节点在提交 `2924ba6` 上完成独立测试后回滚至开发节点，反馈仅为“重做”。测试节点《Web计算器测试报告》结论为 **PASS**：Vitest 162/162、Playwright Chromium E2E 35/35 实际执行通过（16 条 Firefox/WebKit 跨引擎用例因本机 Playwright 驱动版本与缓存浏览器版本不匹配而 SKIP，已写明补测条件），typecheck/build 成功，9 条验收标准全部覆盖，零产品缺陷。
+- 报告中唯一明确指向本仓库的可执行整改项为 R3：仓库根 `AGENTS.md` 仍全文描述旧个税项目（税务红线、个税目录职责、旧断点说明），未随计算器改造更新，可能误导后续代理与开发者。本轮据此完成治理文档对齐，**不改动已经测试验证的计算器源码与样式语义**：
+  1. 重写 `AGENTS.md`：项目概览改为浏览器端基础四则运算计算器与明确非范围；目录职责表替换为 `App.tsx` / `lib/calculator.ts` 等真实模块；“税务计算红线”替换为 8 条计算器核心规则（从左到右连续计算、BigInt 十进制精度与 12 位 half-up、单操作数小数点/24 位上限、五阶段状态机与等号后续、除零错误态恢复、键盘按钮等价与 Enter 去重、两视口响应式与字号自适应、内存隐私边界）。
+  2. 保留仍然有效的工程约定：Node >= 22.13.0、`npm ci` 与唯一 lockfile、strict TS / `import type`、就近测试、Conventional Commits、不直推 `main`、不强推不改写历史。
+  3. 明确遗留个税模块（`src/lib/tax*.ts`、`money.ts`、`validation.ts`、`types.ts` 及其 94 个测试）为**有意保留但入口未挂载**的基线代码，计算器需求下不得删除；删除需维护者另行确认。
+  4. 标注 `design.md` / `task.md` 为旧个税项目历史文档，不作为当前需求依据；需求与验收以工作流产物《Web计算器需求Spec》为准。
+- 本轮实际执行结果（文档变更后复跑标准门禁）：
+
+| 命令 / 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` | PASS（`tsc --noEmit` 无错误） |
+| `npm run test` | PASS（5 文件 / 162 用例全部通过，含遗留模块 94 例） |
+| `npm run build` | PASS（30 modules；`dist/index.html 1.39 kB`、CSS `4.58 kB`、JS `232.25 kB`，gzip 72.50 kB，与 `2924ba6` 一致） |
+
+- 本次仅修改 `AGENTS.md` 与本文件，无 `src/`、`index.html`、`package*.json` 或样式变更，故未重复浏览器 E2E；测试节点 Playwright 35/35 与第 6 节 Chromium 探针均针对同一源码内容（`2924ba6`），证据仍然有效。
+- 非代码阻塞说明：测试节点的 zip/`bundle` 原始证据包上传因预签名地址指向集群内域名 `minio-service.cadp-system.svc.cluster.local`、本机 DNS 不可解析而失败（其报告 MD 与内联截图 HTML 已登记成功），属测试节点环境/内网问题，无法通过本仓库改动修复；工作流共享仓库元数据中的 `work_branch` 仍为旧值 `feat/7dc258a4-85q8`，与实际交付分支 `xlh1222` 不一致，CLI 未提供工作分支设置入口，已在交付摘要中上报控制面/负责人。
