@@ -98,3 +98,23 @@
 
 - 本次仅修改 `AGENTS.md` 与本文件，无 `src/`、`index.html`、`package*.json` 或样式变更，故未重复浏览器 E2E；测试节点 Playwright 35/35 与第 6 节 Chromium 探针均针对同一源码内容（`2924ba6`），证据仍然有效。
 - 非代码阻塞说明：测试节点的 zip/`bundle` 原始证据包上传因预签名地址指向集群内域名 `minio-service.cadp-system.svc.cluster.local`、本机 DNS 不可解析而失败（其报告 MD 与内联截图 HTML 已登记成功），属测试节点环境/内网问题，无法通过本仓库改动修复；工作流共享仓库元数据中的 `work_branch` 仍为旧值 `feat/7dc258a4-85q8`，与实际交付分支 `xlh1222` 不一致，CLI 未提供工作分支设置入口，已在交付摘要中上报控制面/负责人。
+
+## 8. 开发节点对照 Spec v1 独立复核（2026-12-29 晚）
+
+- 触发：「流程xlh」工作流开发节点。需求分析节点已登记《Web计算器需求Spec》v1（`artifacts/需求分析/Web计算器需求Spec/web-calculator-spec.md`），明确目标仓库 `xielihao0423/my-app`、基线 `main`、工作分支 `xlh1222`。本节点在 `xlh1222@074a550` 上逐行对照 REQ-001～REQ-007 与 9 条验收标准独立复核，结论为计算器状态机、BigInt 十进制运算、键盘映射、错误态恢复与响应式样式均已满足 Spec；唯一对齐项是 Spec §1.2 约定“页面标题为 Web 计算器”，而 `index.html` 的 `<title>` 带了“· 基础四则运算”后缀（页内 `h1` 本就精确为“Web 计算器”），本轮将文档标题收敛为精确文案，**不改动任何计算器逻辑与样式语义**。
+- 标准命令（Node `v26.15.1`、npm `11.21.3`、macOS Apple Silicon；`npm ci --cache /tmp/npm-cache-xlh1222`）：
+
+| 命令 / 检查 | 结果 |
+| --- | --- |
+| `npm ci` | PASS（145 packages，0 vulnerabilities；npm install-scripts 策略警告不影响 esbuild 平台可选依赖，后续 build 通过） |
+| `npm run typecheck` | PASS（`tsc --noEmit` 退出码 0，strict + `noUnusedLocals/Parameters`） |
+| `npm run test` | PASS（5 文件 / **162** 用例全部通过：calculator 35、App 33、遗留 money/tax/validation 94） |
+| `npm run build` | PASS（30 modules；`dist/index.html 1.36 kB`（gzip 0.71 kB，标题缩短后由 1.39 kB 变化）、CSS `4.58 kB`（gzip 1.68 kB）、JS `232.25 kB`（gzip 72.50 kB）） |
+
+- 真实浏览器独立验收（agent-browser `0.27.0` 驱动本机 Chrome CDP，对最终生产构建执行 `vite preview --port 4173`）：
+  - 独立脚本 `/tmp/calc-verify-xlh1222.js` 共 **31 项断言**，覆盖 AC2～AC9、连续运算符替换、除法 12 位 half-up、window 键盘事件路径（Enter/Esc/Backspace/c/C/Ctrl+C）以及视口布局探针；在 **1280×720 与 360×800 全新加载后均为 31/31 PASS**。
+  - 布局实测：1280×720 `scrollWidth=1280`、`scrollHeight=720`；360×800 `scrollWidth=360`、`scrollHeight=800`；18 个按键 `getBoundingClientRect` 全部在视口内，越界 0、重叠 0。
+  - 可信按键（CDP 单键 `press`，非合成事件）：`9` `/` `4` `Enter` → 表达式 `9÷4`、结果 `2.25`；`1 2 + 3 4 Backspace` → 表达式 `12+3`、结果 `3`；`Escape` 清空回 `0`。
+  - 浏览器实测 `document.title === "Web 计算器"`、`h1` 同名、按键数 18；除零错误态结果节点 `role="alert"` 且文案为“除数不能为 0”，截图见本机临时目录（不入库）：`/tmp/calc-shots-dev/desktop-1280x720.png`、`mobile-initial-360x800.png`、`mobile-error-360x800.png`。
+  - 夹具说明：同一页面不刷新连续执行脚本时，首条“初始态”断言会因上一轮残留状态失败；重新 `open` 后即 31/31，属脚本自身未在开头重置，不是产品缺陷（初始态另由 Vitest 与每次全新加载覆盖）。
+- 分支与元数据：本次会话 `repos/manifest.yaml` 的 `work_branch` 为平台生成值 `feat/09e34fb7-yihc`（需求分析节点记录的是另一历史值），与任务指令及 Spec 明确指定的交付分支 `xlh1222` 不一致；共享仓库集合（`xielihao0423/my-app`、`xlh2/xlh`）已经 `agentnative workflow repositories status --available --json` 确认 resolved，目标仓库与需求一致，故按任务/Spec 在 `xlh1222` 提交并推送，未切换/删除平台临时分支，未触碰 `main`。
